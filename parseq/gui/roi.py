@@ -1039,6 +1039,8 @@ class BaseRangeWidget(qt.QWidget):
             ran = self.roi.getPosition()
         elif isinstance(self.roi, HorizontalRangeROI):
             ran = self.roi.getRange()
+        if np.isnan(ran).any():
+            return
         ran = self.convert(-1, *ran)
         self.setRange(ran)
 
@@ -1505,8 +1507,14 @@ class PointRoiWidget(qt.QWidget):
         actions = self.roiToolbar.actions()
         for action in actions:
             toolButton = self.roiToolbar.widgetForAction(action)
-            toolButton.setStyleSheet(gco.stateButtonStyleSheet.replace(
-                'QPushButton', 'QToolButton'))
+            inst = qt.QCoreApplication.instance()
+            wcolor = inst.palette().color(qt.QPalette.Window)
+            colors = dict(colorr=wcolor.name(), colorg=wcolor.name(),
+                          QPushButton='QToolButton')
+            modified = str(gco.stateButtonStyleSheet)
+            for k, v in colors.items():
+                modified = modified.replace(k, v)
+            toolButton.setStyleSheet(modified)
         height = 16
         self.roiToolbar.setIconSize(qt.QSize(height, height))
         layout.addWidget(self.roiToolbar)

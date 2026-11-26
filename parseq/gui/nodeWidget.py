@@ -321,7 +321,7 @@ class NodeWidget(qt.QWidget):
         pixmap = icon.pixmap(iconSize, iconSize)
         painter = qt.QPainter(pixmap)
         painter.setCompositionMode(qt.QPainter.CompositionMode_SourceIn)
-        painter.fillRect(pixmap.rect(), qt.QColor("#32cd32"))
+        painter.fillRect(pixmap.rect(), qt.QColor("#32aa32"))
         painter.end()
         gotoLastButton = qt.QToolButton()
         self.gotoLastButton = gotoLastButton

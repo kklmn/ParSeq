@@ -1235,6 +1235,9 @@ class Spectrum(TreeItem):
                     warnings.simplefilter("ignore")
                     arrs = np.genfromtxt(
                         madeOf, unpack=True, encoding="utf-8", **df)
+                # remove rows where any column contains NaN:
+                nanMask = ~np.any(np.isnan(arrs), axis=0)
+                arrs = arrs[:, nanMask]
                 if len(arrs) == 0:
                     raise ValueError('bad data file')
 
