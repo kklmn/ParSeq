@@ -55,6 +55,9 @@ class Plot1D(splot.PlotWindow):
         self.savedBackgroundColor = None
         self.savedDataBackgroundColor = None
 
+        # allow the widget to accept keyboard focus
+        self.setFocusPolicy(qt.Qt.StrongFocus)
+
     def graphCallback(self, ddict=None):
         """This callback is going to receive all the events from the plot."""
         if ddict is None:
@@ -94,6 +97,10 @@ class Plot1D(splot.PlotWindow):
         nodeWidget.tree.setCurrentIndex(index)
         nodeWidget.tree.selChanged()
         nodeWidget.updateNodeForSelectedItems()
+
+    def deleteSelectedItems(self):
+        nodeWidget = self.parent().parent().parent()
+        nodeWidget.tree.removeItemsView()
 
     def _contextMenu(self, pos):
         """Handle plot area customContextMenuRequested signal.
@@ -170,6 +177,13 @@ class Plot1D(splot.PlotWindow):
         painter.drawLine(1, 12, 2, 12)
         painter.end()
         return qt.QIcon(pm)
+
+    def keyPressEvent(self, event):
+        if event.key() == qt.Qt.Key_Delete:
+            self.deleteSelectedItems()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
 
 # class Plot2D(splot.Plot2D):
