@@ -20,8 +20,11 @@ try:
     from silx.gui.plot.tools.menus import ZoomEnabledAxesMenu
 except ModuleNotFoundError:
     ZoomEnabledAxesMenu = None
+from silx import config
 
 from ..core import singletons as csi
+
+config._MPL_TIGHT_LAYOUT = True
 
 
 class Plot1D(splot.PlotWindow):
