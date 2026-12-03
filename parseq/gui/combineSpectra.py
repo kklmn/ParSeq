@@ -114,8 +114,9 @@ class MCRTasker(qt.QObject):
         self.returnBand = returnBand
 
     def run(self):
-        csi.mainWindow.beforeTransformSignal.emit(self.node.widget)
-        self.node.widget.onTransform = True
+        if csi.mainWindow is not None and self.node.widget is not None:
+            csi.mainWindow.beforeTransformSignal.emit(self.node.widget)
+            self.node.widget.onTransform = True
 
         res = uma.mcr_als(
             self.x, self.D, self.mcrData, returnBand=self.returnBand,
@@ -126,10 +127,12 @@ class MCRTasker(qt.QObject):
         else:
             self.Sm, self.Sp, self.Cm, self.Cp = [None]*4
 
-        self.node.widget.onTransform = False
+        if self.node.widget is not None:  # is None in tests
+            self.node.widget.onTransform = False
         self.thread().terminate()
         self.ready.emit()
-        csi.mainWindow.afterTransformSignal.emit(self.node.widget)
+        if csi.mainWindow is not None and self.node.widget is not None:
+            csi.mainWindow.afterTransformSignal.emit(self.node.widget)
 
 
 class MCRModel(qt.QAbstractTableModel):
@@ -475,7 +478,6 @@ class CombineSpectraWidget(PropWidget):
         self.combineInterpolateCB.setToolTip(
             "interpolate all selected data\nto the grid of the first data")
         self.combineN = qt.QSpinBox()
-        self.combineN.setToolTip('PCA N')
         self.combineN.setMinimum(1)
         self.combineN.valueChanged.connect(self.combineNChanged)
         self.combineStopCB = qt.QCheckBox(
@@ -535,26 +537,41 @@ class CombineSpectraWidget(PropWidget):
 
     def combineTypeChanged(self, ind):
         isMCR = ind == cco.COMBINE_MCR_ALS
-        needA = ind in (cco.COMBINE_PCA_CLASSIC, cco.COMBINE_PCA_CUMULATIVE,
-                        cco.COMBINE_TT, cco.COMBINE_MCR_ALS)
-        self.combineArray.setVisible(needA)
+        needArr = ind in (cco.COMBINE_PCA_CLASSIC, cco.COMBINE_PCA_CUMULATIVE,
+                          cco.COMBINE_TT, cco.COMBINE_MCR_ALS)
+        self.combineArray.setVisible(needArr)
         if self.xRangeWidget:
-            self.xRangeWidget.setVisible(needA)
-        needN = ind in (cco.COMBINE_PCA_CLASSIC, cco.COMBINE_PCA_CUMULATIVE,
+            self.xRangeWidget.setVisible(needArr)
+        needN = ind in (cco.COMBINE_AVE, cco.COMBINE_SUM, cco.COMBINE_RMS,
+                        cco.COMBINE_PCA_CLASSIC, cco.COMBINE_PCA_CUMULATIVE,
                         cco.COMBINE_MCR_ALS)
         self.combineN.setVisible(needN)
+        if ind in (cco.COMBINE_PCA_CLASSIC, cco.COMBINE_PCA_CUMULATIVE,
+                   cco.COMBINE_MCR_ALS):
+            tt = 'number of components'
+        elif ind in (cco.COMBINE_AVE, cco.COMBINE_SUM, cco.COMBINE_RMS):
+            tt = 'number of generated combined curves (blocks)'
+        else:
+            tt = None
+        if tt:
+            self.combineN.setToolTip(tt)
+
         if ind == cco.COMBINE_TT:
             self.combineStopCB.setChecked(False)
             self.combineStop.setVisible(False)
             self.combineMoveToGroupCB.setChecked(False)
         self.combineStopCB.setEnabled(ind != cco.COMBINE_TT)
         self.combineMoveToGroupCB.setEnabled(ind != cco.COMBINE_TT)
-        self.plotPCA.setVisible(needN)
-        self.toolbarPCA.setVisible(needN)
-        if needN:
+        needPCA = ind in (cco.COMBINE_PCA_CLASSIC, cco.COMBINE_PCA_CUMULATIVE,
+                          cco.COMBINE_MCR_ALS)
+        self.plotPCA.setVisible(needPCA)
+        self.toolbarPCA.setVisible(needPCA)
+        if needPCA:
             self.combineN.setMaximum(len(csi.selectedItems))
             self.combineDo.setEnabled(self.combineN.value() > 1)
             self.updatePCA()
+        else:
+            self.combineDo.setEnabled(True)
         self.plotMCR.setVisible(isMCR)
         self.toolbarMCR.setVisible(isMCR)
         if self.mcrPanel is not None:
@@ -581,7 +598,11 @@ class CombineSpectraWidget(PropWidget):
             self.mcrModel.setMCRData(self.mcrData)
             self.updateMCR()
         else:
-            self.combineDo.setEnabled(True)
+            if ind in (cco.COMBINE_PCA_CLASSIC, cco.COMBINE_PCA_CUMULATIVE,
+                       cco.COMBINE_MCR_ALS):
+                self.combineDo.setEnabled(value > 1)
+            else:
+                self.combineDo.setEnabled(True)
 
     def setUIFromData(self):
         # gpd.setCButtonFromData(self.stopHereCB, 'terminalNodeName',
@@ -634,11 +655,16 @@ class CombineSpectraWidget(PropWidget):
         else:
             ind = self.combineType.currentIndex()
             needN = ind in (
+                cco.COMBINE_AVE, cco.COMBINE_SUM, cco.COMBINE_RMS,
                 cco.COMBINE_PCA_CLASSIC, cco.COMBINE_PCA_CUMULATIVE,
                 cco.COMBINE_MCR_ALS)
             if needN:
                 self.combineN.setMaximum(len(csi.selectedItems))
                 self.combineN.setEnabled(True)
+            needPCA = ind in (
+                cco.COMBINE_PCA_CLASSIC, cco.COMBINE_PCA_CUMULATIVE,
+                cco.COMBINE_MCR_ALS)
+            if needPCA:
                 self.updatePCA()
             if self.mcrPanel is not None:
                 self.mcrPanel.setEnabled(True)
@@ -942,7 +968,7 @@ class CombineSpectraWidget(PropWidget):
         self.plotMCR.setGraphYLimits(0, 1, 'left')
 
     def replotMCRS(self, S, Sm=None, Sp=None):
-        if self.node.plotDimension != 1:
+        if self.node.plotDimension != 1 or self.node.widget is None:
             return
         plot = self.node.widget.plot
         if S is not None and len(S.shape) == 2:
@@ -1005,7 +1031,7 @@ class CombineSpectraWidget(PropWidget):
                         pass
 
     def createCombined(self):
-        if self.node is None:
+        if self.node is None or self.node.widget is None:
             return
         ind = self.combineType.currentIndex()
         if ind < 1:
@@ -1028,10 +1054,9 @@ class CombineSpectraWidget(PropWidget):
 
         # isStopHere = self.stopHereCB.isChecked()
         isStoppedAt = self.combineStopCB.isChecked()
-        kw = dict(dataFormat={'combine': ind},
-                  originNodeName=self.node.name,
+        dformat = {'combine': ind}
+        kw = dict(dataFormat=dformat, originNodeName=self.node.name,
                   runDownstream=False)
-        dformat = kw['dataFormat']
         if isStoppedAt:
             for it in csi.selectedItems:
                 it.terminalNodeName = self.combineStop.currentText()
@@ -1114,9 +1139,22 @@ class CombineSpectraWidget(PropWidget):
             dformat['combineInterpolate'] = ci
             last = csi.selectedItems[-1]
             pit = last.parentItem
-            newItem = pit.insert_item(madeOf, last.row()+1, **kw)
-            if newItem.state[self.node.name] == cco.DATA_STATE_GOOD:
-                ctr.run_transforms([newItem], pit)
+            if ind in (cco.COMBINE_AVE, cco.COMBINE_SUM, cco.COMBINE_RMS):
+                newItems = []
+                nblocks = self.combineN.value()
+                if nblocks == 1:
+                    newItem = pit.insert_item(madeOf, last.row()+1, **kw)
+                    newItems.append(newItem)
+                else:
+                    # "roughly equal size" partitioning of madeOf:
+                    q, r = divmod(len(madeOf), nblocks)
+                    madeOfDiv = [madeOf[i*q + min(i, r):(i+1)*q + min(i+1, r)]
+                                 for i in range(nblocks)]
+                    for iblock, madeOfi in enumerate(madeOfDiv):
+                        newItem = pit.insert_item(
+                            madeOfi, last.row()+1+iblock, **kw)
+                        newItems.append(newItem)
+            ctr.run_transforms(newItems, pit)
 
         model.endResetModel()
         model.updateAll()
