@@ -3,7 +3,15 @@
 Version history
 ---------------
 
-Current GitHub code (modified 23 Jul 2026):
+Current GitHub code (modified 14 Dec 2026):
+    - Implement deconvolution, add a test script and docs.
+    - Make optional block combinations.
+    - Add tight layout to silx plots.
+    - Add curve deletion from keyboard when plot is in focus.
+    - Add handling column files with missing comment characters.
+    - Add permanent visibility to data items.
+    - Implement dark GUI theme.
+    - Add more ROI types.
     - Add rms bands to MCR-ALS.
     - Add an example on reduction of ceria to MCR-ALS examples:
       :ref:`docs and an example <combinations>`.
