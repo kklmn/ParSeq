@@ -269,6 +269,16 @@ spline-based replacement and (d) step correction.
 Although ParSeq pipelines can operate without a GUI, data corrections are most
 conveniently performed interactively using the mouse.
 
+Bayesian deconvolution
+~~~~~~~~~~~~~~~~~~~~~~
+Bayesian deconvolution is implemented as a module function that performs the
+calculation and a Qt widget that configures the input parameters and displays
+several quality indicators. The result is a deconvolved curve obtained for
+a user-defined broadening function and a specified smoothing regularizer.
+Additionally, the Bayesian formulation provides an estimate of the standard
+deviation of the solution. Several quality indicators are available to help
+determine the optimal regularization parameter.
+
 Project saving with data export and plot script generation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

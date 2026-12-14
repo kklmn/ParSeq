@@ -8,17 +8,7 @@ import numpy as np
 from scipy.optimize import curve_fit
 
 from .basefit import Fit
-
-
-def gau(x, m, s):
-    "gau(x, m, s): normalized Gaussian function, m=center, s=sigma"
-    with np.errstate(under='ignore'):
-        return 1 / (s*(2*np.pi)**0.5) * np.exp(-(x - m)**2 / (2 * s**2))
-
-
-def lor(x, m, s):
-    "lor(x, m, s): normalized Lorentzian function, m=center, s=HWHM"
-    return s / np.pi / ((x - m)**2 + s**2)
+from ..utils.math import gau, lor  # analysis:ignore
 
 
 class FunctionFit(Fit):

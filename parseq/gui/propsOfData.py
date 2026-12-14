@@ -130,7 +130,11 @@ def setEditFromData(edit, prop, textFormat='', skipDefault=None, **kw):
     if hideEmpty:
         edit.setVisible(common not in ['', None])
     if common is None or common == skipDefault:
-        edit.setText('')
+        if '@' in textFormat:
+            pref, _ = textFormat.split('@')
+            edit.setText(pref)
+        else:
+            edit.setText('')
         edit.blockSignals(False)
         return ''
     if isinstance(common, str):
@@ -148,11 +152,14 @@ def setEditFromData(edit, prop, textFormat='', skipDefault=None, **kw):
     elif 'strip' in textFormat:
         sf = '{0:.0e}'
     else:
-        sf = '{0:' + textFormat + '}'
+        if '@' in textFormat:
+            pref, suff = textFormat.split('@')
+            sf = pref + '{0:' + suff + '}'
+        else:
+            sf = '{0:' + textFormat + '}'
     ss = sf.format(common)
     if ('strip' in textFormat) or ('g' in textFormat):
-        ss = ss.lower()
-        for r in (("e-0", "e-"), ("e+0", "e+")):
+        for r in (("E-", "e-"), ("E+", "e+"), ("e-0", "e-"), ("e+0", "e+")):
             ss = ss.replace(*r)
     if ss.endswith("e+0") or ss.endswith("e-0"):
         ss = ss[:-3]

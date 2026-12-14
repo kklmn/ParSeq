@@ -16,6 +16,7 @@ User's Guide
    widgets.rst
    corrections.rst
    combinations.rst
+   deconvolution.rst
    fits.rst
 
    license.rst

@@ -294,15 +294,28 @@ Data loading can take a minute.
 
 """
 __author__ = "Konstantin Klementiev"
-__date__ = "16 Jul 2026"
+__date__ = "6 Dec 2026"
 # !!! SEE CODERULES.TXT !!!
 
+import time
 import numpy as np
+
 # from scipy.interpolate import UnivariateSpline
 from scipy.interpolate import make_interp_spline, PPoly, interp1d
-from scipy.signal import savgol_filter
+from scipy.signal import savgol_filter, butter, sosfiltfilt
 import scipy.linalg as spl
 # from scipy.optimize import curve_fit
+
+
+def gau(x, m, s):
+    "gau(x, m, s): normalized Gaussian function, m=center, s=sigma"
+    with np.errstate(under='ignore'):
+        return 1 / (s*(2*np.pi)**0.5) * np.exp(-(x - m)**2 / (2 * s**2))
+
+
+def lor(x, m, s):
+    "lor(x, m, s): normalized Lorentzian function, m=center, s=HWHM"
+    return s / np.pi / ((x - m)**2 + s**2)
 
 
 def line(xs, ys):
@@ -354,6 +367,11 @@ def smooth_cumsum(y, npoints):
 def smooth_savgol(y, npoints):
     """*npoints* must be > 3 (polyniomial order)"""
     return savgol_filter(y, max(npoints, 4), 3)  # polynomial order 3
+
+
+def denoise_butter(x, y, order, freq):
+    sos = butter(order, freq, fs=len(x), output='sos')  # Butterworth
+    return sosfiltfilt(sos, y)
 
 
 def get_roi_mask(geom, xs, ys, w=None):
@@ -689,3 +707,121 @@ def mcr_als(e, D, mcrData, returnBand=False, eps=1e-16, weps=1e-20,
             C-(Cm/uMC)**0.5, C+(Cp/uMC)**0.5
 
     return S, C, revCTC
+
+
+def deconvolution(x, y, kernelFormula, alpha=1e-2, kernelvar='e'):
+    """
+    *x*, *y*: 1D arrays
+        *y* is a discrete function defined on a possibly nonuniform grid *x*.
+
+    *kernelFormula*: str
+        The broadening kernel as a Python expression. NumPy functions are
+        accessible via 'np'. The following helper functions are also available:
+
+        | gau(*Δx*, m, s) [m: center, s: sigma]
+        | lor(*Δx*, m, s) [m: center, s: HWHM]
+
+        The kernel variable Δx=x-x' is represented by the letter
+        specified by *kernelvar*.
+
+    *alpha*: float
+        The smoothing regularization parameter.
+
+    Returns a dictionary with the following keys:
+
+    *dec*: array
+        The deconvolved curve.
+    *convdec*: array
+        The convolution of the deconvolved curve.
+    *convdecR*: float
+        The normalized difference (R-factor) between *y* and *convdec*.
+    *delta*: array
+        The standard deviation of the deconvolved solution.
+    *xi1*, *xi2*, *xi3*: floats
+        Quality indicators for assessing the deconvolution.
+    """
+
+    lenx, leny = len(x), len(y)
+    assert lenx == leny, "x and y must have the same length!"
+    n = lenx
+
+    if kernelFormula in ['1', 'eye']:
+        Phi = np.eye(n)
+    else:
+        xdiff = x[:, np.newaxis] - x[np.newaxis, :]
+        _locals = {kernelvar: xdiff}
+        try:
+            with np.errstate(under='ignore'):
+                Phi = eval(kernelFormula, globals(), _locals)
+                # normalize:
+                Phi /= Phi.sum(axis=1)[:, np.newaxis]
+        except Exception as err:
+            print("Cannot evaluate deconvolution kernelFormula:\n", err)
+            return
+
+    ox = 1. / np.diff(x)  # len = n-1
+    D = np.zeros((n-2, n))  # second-difference matrix D
+    idx = np.arange(n-2)
+    D[idx, idx] = ox[:-1]  # coeff at t_{i-1}: 1/Δ_{i-1}
+    D[idx, idx+1] = -(ox[:-1] + ox[1:])  # coeff at t_i: -(1/Δ_{i-1} + 1/Δ_i)
+    D[idx, idx+2] = ox[1:]  # coeff at t_{i+1}: 1/Δ_i
+    # Weight matrix W with diagonal entries ox_i for i=2..N-1
+    # W = np.diag(ox[1:])  # older version, seems ok
+    W = np.diag(2 / (np.diff(x)[:-1] + np.diff(x)[1:]))
+    with np.errstate(under='ignore'):
+        A = alpha * D.T @ W @ D + Phi.T @ Phi
+
+    # t0 = time.time()
+    # try:
+    #     ws, vs = spl.eigh(A)
+    # except ValueError:
+    #     print('Cannot calculate deconvolution: singular A')
+    #     return
+    # print(f'eigh finished in {time.time()-t0} s')
+
+    # t0 = time.time()
+    try:
+        invA = spl.inv(A)  # also O(n³) but still much quicker than eigh
+    except ValueError:
+        print('Cannot calculate inv(A): singular A')
+        return
+    # print(f'inv finished in {time.time()-t0} s')
+
+    with np.errstate(under='ignore'):
+        d = Phi.T @ y
+        # invA = vs @ np.diag(1/ws) @ vs.T
+        dec = invA @ d
+    res = dict(dec=dec)
+
+    with np.errstate(under='ignore'):
+        d2 = (y**2).sum()
+        # h = vs.T @ d
+        # h2 = h.T @ (h/ws)
+        h2 = d.T @ invA @ d  # same h2 as with eigh
+        # delta2 = abs(d2-h2)/(n-2) * vs**2 @ (1/ws)
+        dh2 = abs(d2-h2)
+        # dh2 = y.T @ (y - Phi @ dec)  # alternative definition
+        delta2 = dh2/(n-2) * np.diag(invA)  # same delta2 as with eigh
+    res['delta'] = delta2**0.5
+
+    L, _ = spl.cho_factor(A, lower=True)  # Cholesky factor L = lower triangle
+    # Determinant as product of diagonal elements squared
+    # (then times n, sqrt and log):
+    logSqrtDet = (np.log(np.diag(L))).sum()
+
+    with np.errstate(under='ignore'):
+        convdec = Phi @ dec
+    res['convdec'] = convdec
+    res['convdecR'] = ((convdec - y)**2).sum() / d2
+
+    res['xi1'] = -logSqrtDet + (n*0.5-1)*np.log(alpha) - n*0.5*np.log(dh2)
+
+    denoise_y = denoise_butter(x, y, 7, len(x)/3)
+    noise_y = (((denoise_y-y)**2).sum() / n) ** 0.5
+    denoise_dec = denoise_butter(x, dec, 7, len(x)/3)
+    noise_dec = (((denoise_dec-dec)**2).sum() / n) ** 0.5
+    res['xi2'] = noise_y / noise_dec
+
+    res['xi3'] = logSqrtDet + n*0.5
+
+    return res

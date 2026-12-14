@@ -485,7 +485,8 @@ class PropWidget(qt.QWidget):
         if (fm.width(txt) > edit.width()) and (edit.width() > 0):
             edit.setToolTip(txt)
         else:
-            edit.setToolTip('')
+            pass
+            # edit.setToolTip('')
 
     def registerPropWidget(self, widgets, caption, prop, **kw):
         u"""
@@ -654,6 +655,8 @@ class PropWidget(qt.QWidget):
         *textFormat*: format specification, as in Python’s `format() function
         <https://docs.python.org/library/string.html#format-specification-mini-language>`_
         e.g. '.4f' .
+        *textFormat* can optionally define a pair 'prefix@format', e.g.
+        '<i>R</i>=@.2g', to display a label before the value.
         """
         prop = cco.expandTransformParam(prop)
         if not any(hasattr(widget, attr)
