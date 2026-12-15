@@ -53,10 +53,10 @@ broadening matrix, denoted there by :math:`r`, is renamed here
 matrices. In [Kle2]_, three criteria were proposed for selecting the
 optimal value of :math:`\alpha`.
 
-The following subsection reformulates the expressions from [Kle1]_,
-originally written as sums over grid nodes, in matrix notation suitable
-for implementation with NumPy. Additionally, the formulation in [Kle1]_ used
-eigendecomposition, whereas the present formulation uses matrix inversion. Both
+The expressions from [Kle1]_, originally written as sums over grid nodes, are
+reformulated in the next subsection using matrix notation suitable for
+implementation with NumPy. Furthermore, whereas [Kle1]_ employed
+eigendecomposition, the present formulation uses matrix inversion. Both
 operations scale as O(n³), but matrix inversion is approximately an order of
 magnitude faster in practice.
 
