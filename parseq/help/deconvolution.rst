@@ -57,7 +57,8 @@ The following subsection reformulates the expressions from [Kle1]_,
 originally written as sums over grid nodes, in matrix notation suitable
 for implementation with NumPy. Additionally, the formulation in [Kle1]_ used
 eigendecomposition, whereas the present formulation uses matrix inversion. Both
-operations scale as O(n³), but the latter is approximately three times faster.
+operations scale as O(n³), but matrix inversion is approximately an order of
+magnitude faster in practice.
 
 .. [Kle1] K V Klementev, J. Phys. D: Appl. Phys. **34** (2001) 209–217.
 .. [Kle2] K V Klementev, J. Phys. D: Appl. Phys. **34** (2001) 2241–2247.
