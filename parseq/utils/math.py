@@ -805,8 +805,7 @@ def deconvolution(x, y, kernelFormula, alpha=1e-2, kernelvar='e'):
     res['delta'] = delta2**0.5
 
     L, _ = spl.cho_factor(A, lower=True)  # Cholesky factor L = lower triangle
-    # Determinant as product of diagonal elements squared
-    # (then times n, sqrt and log):
+    # Determinant as product of diagonal elements squared (then sqrt and log):
     logSqrtDet = (np.log(np.diag(L))).sum()
 
     with np.errstate(under='ignore'):
