@@ -58,8 +58,7 @@ def make_ft_window(kind, x, xmin, xmax, width, vmin=0):
             sigma2 = width**2 / (2*abs(np.log(v0)))
             res[left_lobe] = np.exp(-0.5*(x[left_lobe]-xmin-width)**2/sigma2)
             res[right_lobe] = np.exp(-0.5*(xmax-width-x[right_lobe])**2/sigma2)
-    if len(res[left_lobe]) > 0:
-        res[x < xmin] = vmin
-    if len(res[right_lobe]) > 0:
-        res[x > xmax] = vmin
+    # A narrow taper can fall entirely between adjacent samples.
+    res[x < xmin] = vmin
+    res[x > xmax] = vmin
     return res
