@@ -1,8 +1,10 @@
 """Regression tests for tapered Fourier transform windows."""
+
 import unittest
 
 import numpy as np
 
+import sys; sys.path.append('../..')  # analysis:ignore
 from parseq.utils.ft import make_ft_window
 
 
